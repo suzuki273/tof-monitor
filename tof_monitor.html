@@ -73,7 +73,7 @@
   }
   .legend { display: flex; gap: 12px; }
   .legend span { display: inline-flex; align-items: center; gap: 4px; }
-  .line-icon { width: 14px; height: 3px; display: inline-block; }
+  .dot-icon { width: 7px; height: 7px; border-radius: 50%; display: inline-block; }
   svg#chart {
     width: 100%; height: 195px; background: #12171d;
     border: 1px solid #2a3746; border-radius: 6px; display: block;
@@ -144,12 +144,12 @@
     </div>
   </div>
 
-  <!-- 3. リアルタイムXYグラフ（時間軸・プロット完全同期版） -->
+  <!-- 3. リアルタイムXYグラフ（Dotプロット版） -->
   <div class="card">
     <div class="chart-header">
       <div class="legend">
-        <span><i class="line-icon" style="background:#00e5ff;"></i>NOW</span>
-        <span><i class="line-icon" style="background:#ffd43b;"></i>AVG10</span>
+        <span><i class="dot-icon" style="background:#00e5ff;"></i>NOW</span>
+        <span><i class="dot-icon" style="background:#ffd43b;"></i>AVG10</span>
       </div>
       <span id="yMaxLabel">Y Max: 1300 mm (約6.8秒)</span>
     </div>
@@ -167,9 +167,9 @@
       <!-- 2秒毎の縦補助線・経過秒数ラベル用グループ -->
       <g id="xGridGroup"></g>
       <text x="314" y="168" fill="#a5d8ff" font-size="10" text-anchor="end">[sec]</text>
-      <!-- データ折れ線 -->
-      <polyline id="polyRaw" fill="none" stroke="#00e5ff" stroke-width="1.5" points=""/>
-      <polyline id="polyAvg" fill="none" stroke="#ffd43b" stroke-width="2" points=""/>
+      <!-- データドット描画グループ -->
+      <g id="dotsRaw"></g>
+      <g id="dotsAvg"></g>
     </svg>
   </div>
 
@@ -306,10 +306,13 @@
     const height = yBot - yTop;
 
     const gridGroup = document.getElementById('xGridGroup');
+    const dotsRawGroup = document.getElementById('dotsRaw');
+    const dotsAvgGroup = document.getElementById('dotsAvg');
+
     if (totalSamples <= 0 || sampleHistory.length === 0) {
       gridGroup.innerHTML = '';
-      document.getElementById('polyRaw').setAttribute('points', '');
-      document.getElementById('polyAvg').setAttribute('points', '');
+      dotsRawGroup.innerHTML = '';
+      dotsAvgGroup.innerHTML = '';
       return;
     }
 
@@ -332,8 +335,9 @@
     }
     gridGroup.innerHTML = gridHtml;
 
-    let ptsRaw = [];
-    let ptsAvg = [];
+    // 線で繋がずDot（円）でプロット
+    let rawDotsHtml = '';
+    let avgDotsHtml = '';
 
     for (let i = 0; i < sampleHistory.length; i++) {
       const item = sampleHistory[i];
@@ -345,16 +349,16 @@
       if (item.raw !== null) {
         const v = Math.max(0, Math.min(yMax, item.raw));
         const y = yBot - (v / yMax) * height;
-        ptsRaw.push(`${x.toFixed(1)},${y.toFixed(1)}`);
+        rawDotsHtml += `<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="1.4" fill="#00e5ff"/>`;
       }
       if (item.avg !== null) {
         const v = Math.max(0, Math.min(yMax, item.avg));
         const y = yBot - (v / yMax) * height;
-        ptsAvg.push(`${x.toFixed(1)},${y.toFixed(1)}`);
+        avgDotsHtml += `<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="1.6" fill="#ffd43b"/>`;
       }
     }
-    document.getElementById('polyRaw').setAttribute('points', ptsRaw.join(' '));
-    document.getElementById('polyAvg').setAttribute('points', ptsAvg.join(' '));
+    dotsRawGroup.innerHTML = rawDotsHtml;
+    dotsAvgGroup.innerHTML = avgDotsHtml;
   }
 
   function handleBleLine(line) {
