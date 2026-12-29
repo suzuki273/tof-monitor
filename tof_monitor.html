@@ -1,0 +1,435 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>VL53L1X ToF Monitor</title>
+<style>
+  :root {
+    --bg: #101418;
+    --panel: #182028;
+    --border: #2f3e4e;
+    --cyan: #00e5ff;
+    --yellow: #ffd43b;
+    --green: #2f9e44;
+    --blue: #1971c2;
+    --red: #e03131;
+    --text: #e6f1ff;
+    --muted: #88a0b8;
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  body {
+    margin: 0; padding: 10px;
+    background: var(--bg); color: var(--text);
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    display: flex; flex-direction: column; gap: 10px;
+  }
+  .card {
+    background: var(--panel); border: 1px solid var(--border);
+    border-radius: 10px; padding: 10px;
+  }
+  .header-row {
+    display: flex; align-items: center; justify-content: space-between; gap: 8px;
+  }
+  .status-badge {
+    display: inline-flex; align-items: center; gap: 6px;
+    font-size: 13px; font-weight: 700; padding: 6px 10px;
+    border-radius: 20px; background: #25303d; color: var(--muted);
+  }
+  .dot { width: 10px; height: 10px; border-radius: 50%; background: #7a828a; }
+  .dot.connected { background: #40c057; box-shadow: 0 0 8px #40c057; }
+  .btn {
+    border: none; border-radius: 8px; padding: 10px 14px;
+    font-size: 14px; font-weight: 700; color: #fff; cursor: pointer;
+  }
+  .btn:disabled { opacity: 0.4; cursor: not-allowed; }
+  .btn-connect { background: #0077b6; }
+  .btn-disconnect { background: #495057; }
+  .btn-start { background: var(--green); flex: 1; font-size: 16px; padding: 12px; }
+  .btn-stop { background: var(--blue); flex: 1; font-size: 16px; padding: 12px; }
+  .msg-box {
+    margin-top: 8px; font-size: 12px; color: #a5d8ff;
+    background: #12171d; padding: 6px 8px; border-radius: 6px;
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  }
+  .metrics-grid {
+    display: grid; grid-template-columns: 1fr 1fr 0.8fr; gap: 8px;
+  }
+  .metric-box {
+    background: #131920; border: 1px solid #263342;
+    border-radius: 8px; padding: 8px; text-align: center;
+  }
+  .metric-title { font-size: 11px; color: var(--muted); font-weight: 600; }
+  .metric-val { font-size: 26px; font-weight: 800; margin-top: 2px; line-height: 1.1; }
+  .val-now { color: var(--cyan); }
+  .val-avg { color: var(--yellow); }
+  .val-err { color: #ff8787; font-size: 20px; }
+  .sub-err { font-size: 11px; color: #ff6b6b; margin-top: 2px; }
+
+  /* グラフエリア */
+  .chart-header {
+    display: flex; justify-content: space-between; align-items: center;
+    font-size: 12px; color: var(--muted); margin-bottom: 6px;
+  }
+  .legend { display: flex; gap: 12px; }
+  .legend span { display: inline-flex; align-items: center; gap: 4px; }
+  .line-icon { width: 14px; height: 3px; display: inline-block; }
+  svg#chart {
+    width: 100%; height: 190px; background: #12171d;
+    border: 1px solid #2a3746; border-radius: 6px; display: block;
+  }
+
+  /* ROI設定エリア */
+  .roi-top {
+    display: flex; justify-content: space-between; align-items: center;
+    margin-bottom: 8px; font-size: 13px;
+  }
+  .roi-controls {
+    display: flex; align-items: center; justify-content: space-between; gap: 8px;
+    margin-bottom: 8px;
+  }
+  .btn-step {
+    width: 48px; height: 42px; background: #2b3746;
+    border: 1px solid #00a8e8; font-size: 20px;
+  }
+  .roi-display {
+    flex: 1; text-align: center; background: #12171d;
+    border: 1px solid #00a8e8; border-radius: 8px; padding: 6px;
+    font-size: 22px; font-weight: 800;
+  }
+  .btn-apply { background: var(--green); height: 42px; padding: 0 16px; }
+  .preset-grid {
+    display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px;
+  }
+  .btn-preset {
+    background: #25303d; border: 1px solid #4a5d73; padding: 8px 0; font-size: 13px;
+  }
+  .btn-preset.active { background: #0077b6; border-color: var(--cyan); }
+</style>
+</head>
+<body>
+
+  <!-- 1. 接続 ＆ 測定制御 -->
+  <div class="card">
+    <div class="header-row">
+      <div class="status-badge">
+        <span id="bleDot" class="dot"></span>
+        <span id="bleStatus">未接続 (BLE OFF)</span>
+      </div>
+      <button id="btnConnect" class="btn btn-connect">Connect</button>
+    </div>
+    <div class="header-row" style="margin-top: 10px;">
+      <button id="btnStart" class="btn btn-start" disabled>Start (測定開始)</button>
+      <button id="btnStop" class="btn btn-stop" disabled>Stop (停止)</button>
+    </div>
+    <div id="msgBox" class="msg-box">ESP32-S3のBLE画面でStart後、Connectを押してください</div>
+  </div>
+
+  <!-- 2. リアルタイム数値表示 -->
+  <div class="card">
+    <div class="metrics-grid">
+      <div class="metric-box">
+        <div class="metric-title">NOW [mm]</div>
+        <div id="valNow" class="metric-val val-now">---</div>
+      </div>
+      <div class="metric-box">
+        <div class="metric-title">AVG10 [mm]</div>
+        <div id="valAvg" class="metric-val val-avg">---</div>
+      </div>
+      <div class="metric-box">
+        <div class="metric-title">ERR / LAST</div>
+        <div id="valErrCnt" class="metric-val val-err">0</div>
+        <div id="valLastErr" class="sub-err">--</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 3. リアルタイムXYグラフ -->
+  <div class="card">
+    <div class="chart-header">
+      <div class="legend">
+        <span><i class="line-icon" style="background:#00e5ff;"></i>NOW</span>
+        <span><i class="line-icon" style="background:#ffd43b;"></i>AVG10</span>
+      </div>
+      <span id="yMaxLabel">Y Max: 1300 mm (約6.8秒)</span>
+    </div>
+    <svg id="chart" viewBox="0 0 320 180" preserveAspectRatio="none">
+      <!-- グリッド線 -->
+      <line x1="36" y1="15" x2="312" y2="15" stroke="#283544" stroke-width="1"/>
+      <line x1="36" y1="85" x2="312" y2="85" stroke="#283544" stroke-width="1" stroke-dasharray="3,3"/>
+      <line x1="36" y1="155" x2="312" y2="155" stroke="#283544" stroke-width="1"/>
+      <!-- Y軸ラベル -->
+      <text id="svgYTop" x="32" y="19" fill="#88a0b8" font-size="10" text-anchor="end">1300</text>
+      <text id="svgYMid" x="32" y="89" fill="#88a0b8" font-size="10" text-anchor="end">650</text>
+      <text x="32" y="158" fill="#88a0b8" font-size="10" text-anchor="end">0</text>
+      <!-- データ折れ線 -->
+      <polyline id="polyRaw" fill="none" stroke="#00e5ff" stroke-width="1.5" points=""/>
+      <polyline id="polyAvg" fill="none" stroke="#ffd43b" stroke-width="2" points=""/>
+    </svg>
+  </div>
+
+  <!-- 4. ROI（実効視野角）設定 -->
+  <div class="card">
+    <div class="roi-top">
+      <span style="font-weight:700; color:#88a0b8;">ROI (SPAD) 設定</span>
+      <span id="activeRoiLabel" style="color:#00e5ff; font-weight:700;">ACTIVE: 16x16 (~27°)</span>
+    </div>
+    <div class="roi-controls">
+      <button id="btnRoiMinus" class="btn btn-step" disabled>-</button>
+      <div id="targetRoiLabel" class="roi-display">16x16</div>
+      <button id="btnRoiPlus" class="btn btn-step" disabled>+</button>
+      <button id="btnRoiApply" class="btn btn-apply" disabled>Apply</button>
+    </div>
+    <div class="preset-grid">
+      <button class="btn btn-preset" data-roi="4" disabled>4x4</button>
+      <button class="btn btn-preset" data-roi="8" disabled>8x8</button>
+      <button class="btn btn-preset" data-roi="12" disabled>12x12</button>
+      <button class="btn btn-preset active" data-roi="16" disabled>16x16</button>
+    </div>
+  </div>
+
+<script>
+  // Nordic UART Service (NUS) UUID
+  const NUS_SERVICE_UUID = '6e400001-b5a3-f393-e0a9-e50e24dcca9e';
+  const NUS_RX_UUID      = '6e400002-b5a3-f393-e0a9-e50e24dcca9e'; // Write (Phone -> ESP32)
+  const NUS_TX_UUID      = '6e400003-b5a3-f393-e0a9-e50e24dcca9e'; // Notify (ESP32 -> Phone)
+
+  let bleDevice = null;
+  let rxChar = null;
+  let txChar = null;
+  let rxBuffer = '';
+
+  let sensorState = 0; // 3:STOPPED, 4:MEASURING
+  let activeRoi = 16;
+  let selectedRoi = 16;
+
+  // グラフ用リングバッファ (272点 = 25ms * 272 = 6.8秒)
+  const MAX_POINTS = 272;
+  let rawHistory = [];
+  let avgHistory = [];
+
+  const elDot = document.getElementById('bleDot');
+  const elStatus = document.getElementById('bleStatus');
+  const elBtnConnect = document.getElementById('btnConnect');
+  const elBtnStart = document.getElementById('btnStart');
+  const elBtnStop = document.getElementById('btnStop');
+  const elMsgBox = document.getElementById('msgBox');
+
+  const elValNow = document.getElementById('valNow');
+  const elValAvg = document.getElementById('valAvg');
+  const elValErrCnt = document.getElementById('valErrCnt');
+  const elValLastErr = document.getElementById('valLastErr');
+
+  const elActiveRoi = document.getElementById('activeRoiLabel');
+  const elTargetRoi = document.getElementById('targetRoiLabel');
+  const elBtnRoiMinus = document.getElementById('btnRoiMinus');
+  const elBtnRoiPlus = document.getElementById('btnRoiPlus');
+  const elBtnRoiApply = document.getElementById('btnRoiApply');
+  const presetBtns = document.querySelectorAll('.btn-preset');
+
+  function estimateFov(n) {
+    return Math.round(15 + ((n - 4) * 12) / 12);
+  }
+
+  function updateUIControls() {
+    const connected = (bleDevice && bleDevice.gatt && bleDevice.gatt.connected);
+    const isStopped = connected && (sensorState === 3);
+    const isMeasuring = connected && (sensorState === 4);
+
+    elDot.className = connected ? 'dot connected' : 'dot';
+    if (!connected) {
+      elStatus.textContent = '未接続';
+      elBtnConnect.textContent = 'Connect';
+      elBtnConnect.className = 'btn btn-connect';
+    } else {
+      elStatus.textContent = isMeasuring ? '接続中・測定中' : '接続中・停止中';
+      elBtnConnect.textContent = 'Disconnect';
+      elBtnConnect.className = 'btn btn-disconnect';
+    }
+
+    elBtnStart.disabled = !isStopped;
+    elBtnStop.disabled = !isMeasuring;
+
+    elActiveRoi.textContent = `ACTIVE: ${activeRoi}x${activeRoi} (~${estimateFov(activeRoi)}°)`;
+    elTargetRoi.textContent = `${selectedRoi}x${selectedRoi}`;
+
+    elBtnRoiMinus.disabled = !(isStopped && selectedRoi > 4);
+    elBtnRoiPlus.disabled = !(isStopped && selectedRoi < 16);
+    elBtnRoiApply.disabled = !(isStopped && selectedRoi !== activeRoi);
+
+    presetBtns.forEach(btn => {
+      const val = parseInt(btn.dataset.roi, 10);
+      btn.disabled = !isStopped;
+      btn.classList.toggle('active', val === selectedRoi);
+    });
+  }
+
+  async function sendCommand(cmd) {
+    if (!rxChar) return;
+    try {
+      const encoder = new TextEncoder();
+      await rxChar.writeValue(encoder.encode(cmd + '\n'));
+    } catch (err) {
+      elMsgBox.textContent = '送信エラー: ' + err.message;
+    }
+  }
+
+  function selectAutoScaleMax(peak) {
+    if (peak <= 100) return 100;
+    if (peak <= 200) return 200;
+    if (peak <= 300) return 300;
+    if (peak <= 500) return 500;
+    if (peak <= 800) return 800;
+    if (peak <= 1000) return 1000;
+    return 1300;
+  }
+
+  function renderChart() {
+    let peak = 0;
+    for (let i = 0; i < rawHistory.length; i++) {
+      if (rawHistory[i] !== null && rawHistory[i] > peak) peak = rawHistory[i];
+      if (avgHistory[i] !== null && avgHistory[i] > peak) peak = avgHistory[i];
+    }
+    const yMax = selectAutoScaleMax(peak);
+    document.getElementById('svgYTop').textContent = yMax;
+    document.getElementById('svgYMid').textContent = Math.round(yMax / 2);
+    document.getElementById('yMaxLabel').textContent = `Y Max: ${yMax} mm (約6.8秒)`;
+
+    const xStart = 36, xEnd = 312, yTop = 15, yBot = 155;
+    const width = xEnd - xStart;
+    const height = yBot - yTop;
+    const offset = MAX_POINTS - rawHistory.length;
+
+    let ptsRaw = [];
+    let ptsAvg = [];
+
+    for (let i = 0; i < rawHistory.length; i++) {
+      const x = xStart + ((offset + i) / (MAX_POINTS - 1)) * width;
+      if (rawHistory[i] !== null) {
+        const v = Math.max(0, Math.min(yMax, rawHistory[i]));
+        const y = yBot - (v / yMax) * height;
+        ptsRaw.push(`${x.toFixed(1)},${y.toFixed(1)}`);
+      }
+      if (avgHistory[i] !== null) {
+        const v = Math.max(0, Math.min(yMax, avgHistory[i]));
+        const y = yBot - (v / yMax) * height;
+        ptsAvg.push(`${x.toFixed(1)},${y.toFixed(1)}`);
+      }
+    }
+    document.getElementById('polyRaw').setAttribute('points', ptsRaw.join(' '));
+    document.getElementById('polyAvg').setAttribute('points', ptsAvg.join(' '));
+  }
+
+  function handleBleLine(line) {
+    // 受信フォーマット:
+    // D,<state>,<raw>,<avg_x10>,<err_cnt>,<last_err>,<roi>
+    // M,<message>
+    if (line.startsWith('M,')) {
+      elMsgBox.textContent = line.substring(2);
+      return;
+    }
+    if (line.startsWith('D,')) {
+      const p = line.split(',');
+      if (p.length >= 7) {
+        const prevState = sensorState;
+        sensorState = parseInt(p[1], 10);
+        const rawVal = parseInt(p[2], 10);
+        const avgX10 = parseInt(p[3], 10);
+        const errCnt = parseInt(p[4], 10);
+        const lastErr = p[5];
+        const roiVal = parseInt(p[6], 10);
+
+        // 測定開始直後にグラフ履歴をリセット
+        if (prevState !== 4 && sensorState === 4) {
+          rawHistory = [];
+          avgHistory = [];
+        }
+
+        if (roiVal >= 4 && roiVal <= 16 && roiVal !== activeRoi) {
+          activeRoi = roiVal;
+          selectedRoi = roiVal;
+        }
+
+        elValNow.textContent = (rawVal < 0) ? 'ERR' : rawVal;
+        elValNow.style.color = (rawVal < 0) ? '#ff5555' : '#00e5ff';
+        elValAvg.textContent = (avgX10 < 0) ? '---' : (avgX10 / 10).toFixed(1);
+        elValErrCnt.textContent = errCnt;
+        elValLastErr.textContent = lastErr;
+
+        if (sensorState === 4) {
+          rawHistory.push(rawVal < 0 ? null : rawVal);
+          avgHistory.push(avgX10 < 0 ? null : (avgX10 / 10));
+          if (rawHistory.length > MAX_POINTS) rawHistory.shift();
+          if (avgHistory.length > MAX_POINTS) avgHistory.shift();
+          renderChart();
+        }
+        updateUIControls();
+      }
+    }
+  }
+
+  function onNotifications(event) {
+    const decoder = new TextDecoder();
+    rxBuffer += decoder.decode(event.target.value, { stream: true });
+    let idx;
+    while ((idx = rxBuffer.indexOf('\n')) >= 0) {
+      const line = rxBuffer.slice(0, idx).trim();
+      rxBuffer = rxBuffer.slice(idx + 1);
+      if (line.length > 0) handleBleLine(line);
+    }
+  }
+
+  elBtnConnect.addEventListener('click', async () => {
+    if (bleDevice && bleDevice.gatt && bleDevice.gatt.connected) {
+      bleDevice.gatt.disconnect();
+      return;
+    }
+    try {
+      elMsgBox.textContent = 'デバイスを検索中...';
+      bleDevice = await navigator.bluetooth.requestDevice({
+        filters: [{ namePrefix: 'ESP32' }],
+        optionalServices: [NUS_SERVICE_UUID]
+      });
+      bleDevice.addEventListener('gattserverdisconnected', () => {
+        rxChar = null;
+        txChar = null;
+        elMsgBox.textContent = 'Bluetoothが切断されました';
+        updateUIControls();
+      });
+
+      const server = await bleDevice.gatt.connect();
+      const service = await server.getPrimaryService(NUS_SERVICE_UUID);
+      rxChar = await service.getCharacteristic(NUS_RX_UUID);
+      txChar = await service.getCharacteristic(NUS_TX_UUID);
+      await txChar.startNotifications();
+      txChar.addEventListener('characteristicvaluechanged', onNotifications);
+
+      elMsgBox.textContent = '接続完了: ' + (bleDevice.name || 'ESP32-S3');
+      updateUIControls();
+    } catch (err) {
+      elMsgBox.textContent = '接続キャンセル/失敗: ' + err.message;
+    }
+  });
+
+  elBtnStart.addEventListener('click', () => sendCommand('s'));
+  elBtnStop.addEventListener('click', () => sendCommand('e'));
+  elBtnRoiMinus.addEventListener('click', () => {
+    if (selectedRoi > 4) { selectedRoi--; updateUIControls(); }
+  });
+  elBtnRoiPlus.addEventListener('click', () => {
+    if (selectedRoi < 16) { selectedRoi++; updateUIControls(); }
+  });
+  presetBtns.forEach(btn => {
+    btn.addEventListener('click', () => {
+      selectedRoi = parseInt(btn.dataset.roi, 10);
+      updateUIControls();
+    });
+  });
+  elBtnRoiApply.addEventListener('click', () => {
+    sendCommand('r' + selectedRoi);
+  });
+
+  updateUIControls();
+</script>
+</body>
+</html>
