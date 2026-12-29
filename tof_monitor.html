@@ -144,7 +144,7 @@
     </div>
   </div>
 
-  <!-- 3. リアルタイムXYグラフ（上下左右枠線・2秒毎の経過時間目盛り付き） -->
+  <!-- 3. リアルタイムXYグラフ（時間軸・プロット完全同期版） -->
   <div class="card">
     <div class="chart-header">
       <div class="legend">
@@ -194,10 +194,9 @@
   </div>
 
 <script>
-  // Nordic UART Service (NUS) UUID
   const NUS_SERVICE_UUID = '6e400001-b5a3-f393-e0a9-e50e24dcca9e';
-  const NUS_RX_UUID      = '6e400002-b5a3-f393-e0a9-e50e24dcca9e'; // Write (Phone -> ESP32)
-  const NUS_TX_UUID      = '6e400003-b5a3-f393-e0a9-e50e24dcca9e'; // Notify (ESP32 -> Phone)
+  const NUS_RX_UUID      = '6e400002-b5a3-f393-e0a9-e50e24dcca9e';
+  const NUS_TX_UUID      = '6e400003-b5a3-f393-e0a9-e50e24dcca9e';
 
   let bleDevice = null;
   let rxChar = null;
@@ -208,11 +207,10 @@
   let activeRoi = 16;
   let selectedRoi = 16;
 
-  // グラフ用リングバッファ (272点 = 25ms * 272 = 6.8秒, 80点 = 2.0秒)
-  const MAX_POINTS = 272;
-  const SAMPLES_PER_2SEC = 80;
-  let rawHistory = [];
-  let avgHistory = [];
+  // 時間軸基準の履歴バッファ（各要素: { idx: sampleIndex, raw: number|null, avg: number|null }）
+  const MAX_POINTS = 272;     // 25ms * 272 = 6.80秒幅
+  const SAMPLES_PER_2SEC = 80; // 25ms * 80 = 2.00秒
+  let sampleHistory = [];
   let totalSamples = 0;
 
   const elDot = document.getElementById('bleDot');
@@ -293,9 +291,10 @@
 
   function renderChart() {
     let peak = 0;
-    for (let i = 0; i < rawHistory.length; i++) {
-      if (rawHistory[i] !== null && rawHistory[i] > peak) peak = rawHistory[i];
-      if (avgHistory[i] !== null && avgHistory[i] > peak) peak = avgHistory[i];
+    for (let i = 0; i < sampleHistory.length; i++) {
+      const item = sampleHistory[i];
+      if (item.raw !== null && item.raw > peak) peak = item.raw;
+      if (item.avg !== null && item.avg > peak) peak = item.avg;
     }
     const yMax = selectAutoScaleMax(peak);
     document.getElementById('svgYTop').textContent = yMax;
@@ -305,43 +304,54 @@
     const xStart = 36, xEnd = 312, yTop = 15, yBot = 150;
     const width = xEnd - xStart;
     const height = yBot - yTop;
-    const count = rawHistory.length;
-    const offset = MAX_POINTS - count;
 
-    // 2秒（80サンプル）ごとの縦破線と経過秒数ラベル描画（3600秒で0に戻る仕様）
     const gridGroup = document.getElementById('xGridGroup');
+    if (totalSamples <= 0 || sampleHistory.length === 0) {
+      gridGroup.innerHTML = '';
+      document.getElementById('polyRaw').setAttribute('points', '');
+      document.getElementById('polyAvg').setAttribute('points', '');
+      return;
+    }
+
+    // 右端のサンプル番号を基準に表示ウィンドウ（最大272サンプル分）を決定
+    const latestIdx = totalSamples - 1;
+    const oldestDisplayIdx = Math.max(0, latestIdx - (MAX_POINTS - 1));
+
+    // 2秒（80サンプル）ごとの縦破線と秒数ラベル描画
     let gridHtml = '';
-    if (totalSamples > 0 && count > 0) {
-      const firstSampleIdx = totalSamples - count;
-      const lastSampleIdx = totalSamples - 1;
-      const rem = firstSampleIdx % SAMPLES_PER_2SEC;
-      const firstTickSample = (rem === 0) ? firstSampleIdx : (firstSampleIdx + (SAMPLES_PER_2SEC - rem));
+    const rem = oldestDisplayIdx % SAMPLES_PER_2SEC;
+    const firstTickSample = (rem === 0) ? oldestDisplayIdx : (oldestDisplayIdx + (SAMPLES_PER_2SEC - rem));
 
-      for (let s = firstTickSample; s <= lastSampleIdx; s += SAMPLES_PER_2SEC) {
-        const slot = offset + (s - firstSampleIdx);
-        const x = xStart + (slot / (MAX_POINTS - 1)) * width;
-        const secVal = (Math.floor(s / SAMPLES_PER_2SEC) * 2) % 3600;
+    for (let s = firstTickSample; s <= latestIdx; s += SAMPLES_PER_2SEC) {
+      const distFromRight = latestIdx - s;
+      const x = xEnd - (distFromRight / (MAX_POINTS - 1)) * width;
+      const secVal = (Math.floor(s / SAMPLES_PER_2SEC) * 2) % 3600;
 
-        gridHtml += `<line x1="${x.toFixed(1)}" y1="${yTop}" x2="${x.toFixed(1)}" y2="${yBot}" stroke="#3a4d63" stroke-width="1" stroke-dasharray="3,3"/>`;
-        if (x <= 278) {
-          gridHtml += `<text x="${x.toFixed(1)}" y="168" fill="#88a0b8" font-size="11" text-anchor="middle">${secVal}</text>`;
-        }
+      gridHtml += `<line x1="${x.toFixed(1)}" y1="${yTop}" x2="${x.toFixed(1)}" y2="${yBot}" stroke="#3a4d63" stroke-width="1" stroke-dasharray="3,3"/>`;
+      if (x <= 278) {
+        gridHtml += `<text x="${x.toFixed(1)}" y="168" fill="#88a0b8" font-size="11" text-anchor="middle">${secVal}</text>`;
       }
     }
     gridGroup.innerHTML = gridHtml;
 
+    // 折れ線も縦線とまったく同じ「latestIdx からのサンプル数差」でX座標を計算
     let ptsRaw = [];
     let ptsAvg = [];
 
-    for (let i = 0; i < count; i++) {
-      const x = xStart + ((offset + i) / (MAX_POINTS - 1)) * width;
-      if (rawHistory[i] !== null) {
-        const v = Math.max(0, Math.min(yMax, rawHistory[i]));
+    for (let i = 0; i < sampleHistory.length; i++) {
+      const item = sampleHistory[i];
+      if (item.idx < oldestDisplayIdx) continue;
+
+      const distFromRight = latestIdx - item.idx;
+      const x = xEnd - (distFromRight / (MAX_POINTS - 1)) * width;
+
+      if (item.raw !== null) {
+        const v = Math.max(0, Math.min(yMax, item.raw));
         const y = yBot - (v / yMax) * height;
         ptsRaw.push(`${x.toFixed(1)},${y.toFixed(1)}`);
       }
-      if (avgHistory[i] !== null) {
-        const v = Math.max(0, Math.min(yMax, avgHistory[i]));
+      if (item.avg !== null) {
+        const v = Math.max(0, Math.min(yMax, item.avg));
         const y = yBot - (v / yMax) * height;
         ptsAvg.push(`${x.toFixed(1)},${y.toFixed(1)}`);
       }
@@ -351,9 +361,6 @@
   }
 
   function handleBleLine(line) {
-    // 受信フォーマット:
-    // D,<state>,<raw>,<avg_x10>,<err_cnt>,<last_err>,<roi>[,<total_samples>]
-    // M,<message>
     if (line.startsWith('M,')) {
       elMsgBox.textContent = line.substring(2);
       return;
@@ -369,10 +376,8 @@
         const lastErr = p[5];
         const roiVal = parseInt(p[6], 10);
 
-        // 測定開始直後にグラフ履歴と経過時間をリセット
         if (prevState !== 4 && sensorState === 4) {
-          rawHistory = [];
-          avgHistory = [];
+          sampleHistory = [];
           totalSamples = 0;
         }
 
@@ -394,14 +399,25 @@
         elValLastErr.textContent = lastErr;
 
         if (sensorState === 4) {
-          rawHistory.push(rawVal < 0 ? null : rawVal);
-          avgHistory.push(avgX10 < 0 ? null : (avgX10 / 10));
-          if (rawHistory.length > MAX_POINTS) rawHistory.shift();
-          if (avgHistory.length > MAX_POINTS) avgHistory.shift();
           if (p.length >= 8) {
             totalSamples = parseInt(p[7], 10);
           } else {
             totalSamples++;
+          }
+          const currentIdx = Math.max(0, totalSamples - 1);
+
+          // 同じサンプル番号の重複受信を防止し、履歴へ追加
+          if (sampleHistory.length === 0 || sampleHistory[sampleHistory.length - 1].idx < currentIdx) {
+            sampleHistory.push({
+              idx: currentIdx,
+              raw: (rawVal < 0) ? null : rawVal,
+              avg: (avgX10 < 0) ? null : (avgX10 / 10)
+            });
+            // 表示範囲（272サンプル）より古いデータは削除
+            const minKeepIdx = Math.max(0, currentIdx - MAX_POINTS);
+            while (sampleHistory.length > 0 && sampleHistory[0].idx < minKeepIdx) {
+              sampleHistory.shift();
+            }
           }
           renderChart();
         }
