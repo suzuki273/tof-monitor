@@ -75,7 +75,7 @@
   .legend span { display: inline-flex; align-items: center; gap: 4px; }
   .line-icon { width: 14px; height: 3px; display: inline-block; }
   svg#chart {
-    width: 100%; height: 190px; background: #12171d;
+    width: 100%; height: 195px; background: #12171d;
     border: 1px solid #2a3746; border-radius: 6px; display: block;
   }
 
@@ -114,7 +114,7 @@
     <div class="header-row">
       <div class="status-badge">
         <span id="bleDot" class="dot"></span>
-        <span id="bleStatus">未接続 (BLE OFF)</span>
+        <span id="bleStatus">未接続</span>
       </div>
       <button id="btnConnect" class="btn btn-connect">Connect</button>
     </div>
@@ -144,7 +144,7 @@
     </div>
   </div>
 
-  <!-- 3. リアルタイムXYグラフ -->
+  <!-- 3. リアルタイムXYグラフ（2秒毎の経過時間目盛り付き） -->
   <div class="card">
     <div class="chart-header">
       <div class="legend">
@@ -154,14 +154,17 @@
       <span id="yMaxLabel">Y Max: 1300 mm (約6.8秒)</span>
     </div>
     <svg id="chart" viewBox="0 0 320 180" preserveAspectRatio="none">
-      <!-- グリッド線 -->
+      <!-- 水平グリッド線 -->
       <line x1="36" y1="15" x2="312" y2="15" stroke="#283544" stroke-width="1"/>
-      <line x1="36" y1="85" x2="312" y2="85" stroke="#283544" stroke-width="1" stroke-dasharray="3,3"/>
-      <line x1="36" y1="155" x2="312" y2="155" stroke="#283544" stroke-width="1"/>
+      <line x1="36" y1="82" x2="312" y2="82" stroke="#283544" stroke-width="1" stroke-dasharray="3,3"/>
+      <line x1="36" y1="150" x2="312" y2="150" stroke="#283544" stroke-width="1"/>
       <!-- Y軸ラベル -->
       <text id="svgYTop" x="32" y="19" fill="#88a0b8" font-size="10" text-anchor="end">1300</text>
-      <text id="svgYMid" x="32" y="89" fill="#88a0b8" font-size="10" text-anchor="end">650</text>
-      <text x="32" y="158" fill="#88a0b8" font-size="10" text-anchor="end">0</text>
+      <text id="svgYMid" x="32" y="86" fill="#88a0b8" font-size="10" text-anchor="end">650</text>
+      <text x="32" y="153" fill="#88a0b8" font-size="10" text-anchor="end">0</text>
+      <!-- 2秒毎の縦補助線・経過秒数ラベル用グループ -->
+      <g id="xGridGroup"></g>
+      <text x="314" y="168" fill="#a5d8ff" font-size="10" text-anchor="end">[sec]</text>
       <!-- データ折れ線 -->
       <polyline id="polyRaw" fill="none" stroke="#00e5ff" stroke-width="1.5" points=""/>
       <polyline id="polyAvg" fill="none" stroke="#ffd43b" stroke-width="2" points=""/>
@@ -203,10 +206,12 @@
   let activeRoi = 16;
   let selectedRoi = 16;
 
-  // グラフ用リングバッファ (272点 = 25ms * 272 = 6.8秒)
+  // グラフ用リングバッファ (272点 = 25ms * 272 = 6.8秒, 80点 = 2.0秒)
   const MAX_POINTS = 272;
+  const SAMPLES_PER_2SEC = 80;
   let rawHistory = [];
   let avgHistory = [];
+  let totalSamples = 0;
 
   const elDot = document.getElementById('bleDot');
   const elStatus = document.getElementById('bleStatus');
@@ -295,15 +300,38 @@
     document.getElementById('svgYMid').textContent = Math.round(yMax / 2);
     document.getElementById('yMaxLabel').textContent = `Y Max: ${yMax} mm (約6.8秒)`;
 
-    const xStart = 36, xEnd = 312, yTop = 15, yBot = 155;
+    const xStart = 36, xEnd = 312, yTop = 15, yBot = 150;
     const width = xEnd - xStart;
     const height = yBot - yTop;
-    const offset = MAX_POINTS - rawHistory.length;
+    const count = rawHistory.length;
+    const offset = MAX_POINTS - count;
+
+    // 2秒（80サンプル）ごとの縦破線と経過秒数ラベル描画（3600秒で0に戻る仕様）
+    const gridGroup = document.getElementById('xGridGroup');
+    let gridHtml = '';
+    if (totalSamples > 0 && count > 0) {
+      const firstSampleIdx = totalSamples - count;
+      const lastSampleIdx = totalSamples - 1;
+      const rem = firstSampleIdx % SAMPLES_PER_2SEC;
+      const firstTickSample = (rem === 0) ? firstSampleIdx : (firstSampleIdx + (SAMPLES_PER_2SEC - rem));
+
+      for (let s = firstTickSample; s <= lastSampleIdx; s += SAMPLES_PER_2SEC) {
+        const slot = offset + (s - firstSampleIdx);
+        const x = xStart + (slot / (MAX_POINTS - 1)) * width;
+        const secVal = (Math.floor(s / SAMPLES_PER_2SEC) * 2) % 3600;
+
+        gridHtml += `<line x1="${x.toFixed(1)}" y1="${yTop}" x2="${x.toFixed(1)}" y2="${yBot}" stroke="#3a4d63" stroke-width="1" stroke-dasharray="3,3"/>`;
+        if (x <= 278) {
+          gridHtml += `<text x="${x.toFixed(1)}" y="168" fill="#88a0b8" font-size="11" text-anchor="middle">${secVal}</text>`;
+        }
+      }
+    }
+    gridGroup.innerHTML = gridHtml;
 
     let ptsRaw = [];
     let ptsAvg = [];
 
-    for (let i = 0; i < rawHistory.length; i++) {
+    for (let i = 0; i < count; i++) {
       const x = xStart + ((offset + i) / (MAX_POINTS - 1)) * width;
       if (rawHistory[i] !== null) {
         const v = Math.max(0, Math.min(yMax, rawHistory[i]));
@@ -339,10 +367,11 @@
         const lastErr = p[5];
         const roiVal = parseInt(p[6], 10);
 
-        // 測定開始直後にグラフ履歴をリセット
+        // 測定開始直後にグラフ履歴と経過時間をリセット
         if (prevState !== 4 && sensorState === 4) {
           rawHistory = [];
           avgHistory = [];
+          totalSamples = 0;
         }
 
         if (roiVal >= 4 && roiVal <= 16 && roiVal !== activeRoi) {
@@ -357,6 +386,7 @@
           elValNow.textContent = rawVal;
           elValNow.style.color = '#00e5ff';
         }
+
         elValAvg.textContent = (avgX10 < 0) ? '---' : (avgX10 / 10).toFixed(1);
         elValErrCnt.textContent = errCnt;
         elValLastErr.textContent = lastErr;
@@ -366,6 +396,7 @@
           avgHistory.push(avgX10 < 0 ? null : (avgX10 / 10));
           if (rawHistory.length > MAX_POINTS) rawHistory.shift();
           if (avgHistory.length > MAX_POINTS) avgHistory.shift();
+          totalSamples++;
           renderChart();
         }
         updateUIControls();
