@@ -73,7 +73,7 @@
   }
   .legend { display: flex; gap: 12px; }
   .legend span { display: inline-flex; align-items: center; gap: 4px; }
-  .dot-icon { width: 7px; height: 7px; border-radius: 50%; display: inline-block; }
+  .line-icon { width: 14px; height: 2px; display: inline-block; }
   svg#chart {
     width: 100%; height: auto; aspect-ratio: 320 / 180; background: #12171d;
     border: 1px solid #2a3746; border-radius: 6px; display: block;
@@ -144,12 +144,12 @@
     </div>
   </div>
 
-  <!-- 3. リアルタイムXYグラフ（NOW前面・真円Dotプロット版） -->
+  <!-- 3. リアルタイムXYグラフ（NOW・AVG10 同一細線幅 1.0px） -->
   <div class="card">
     <div class="chart-header">
       <div class="legend">
-        <span><i class="dot-icon" style="background:#00e5ff;"></i>NOW</span>
-        <span><i class="dot-icon" style="background:#ffd43b;"></i>AVG10</span>
+        <span><i class="line-icon" style="background:#00e5ff;"></i>NOW</span>
+        <span><i class="line-icon" style="background:#ffd43b;"></i>AVG10</span>
       </div>
       <span id="yMaxLabel">Y Max: 1300 mm (約6.8秒)</span>
     </div>
@@ -167,9 +167,9 @@
       <!-- 2秒毎の縦補助線・経過秒数ラベル用グループ -->
       <g id="xGridGroup"></g>
       <text x="314" y="168" fill="#a5d8ff" font-size="10" text-anchor="end">[sec]</text>
-      <!-- データドット描画グループ（AVG10を背面、NOWを前面に配置） -->
-      <g id="dotsAvg"></g>
-      <g id="dotsRaw"></g>
+      <!-- データパス（AVG10・NOWともに同一の細い線幅 1.0） -->
+      <path id="pathAvg" fill="none" stroke="#ffd43b" stroke-width="1.0" stroke-linejoin="round" stroke-linecap="round" d=""/>
+      <path id="pathRaw" fill="none" stroke="#00e5ff" stroke-width="1.0" stroke-linejoin="round" stroke-linecap="round" d=""/>
     </svg>
   </div>
 
@@ -306,13 +306,13 @@
     const height = yBot - yTop;
 
     const gridGroup = document.getElementById('xGridGroup');
-    const dotsRawGroup = document.getElementById('dotsRaw');
-    const dotsAvgGroup = document.getElementById('dotsAvg');
+    const pathAvgEl = document.getElementById('pathAvg');
+    const pathRawEl = document.getElementById('pathRaw');
 
     if (totalSamples <= 0 || sampleHistory.length === 0) {
       gridGroup.innerHTML = '';
-      dotsRawGroup.innerHTML = '';
-      dotsAvgGroup.innerHTML = '';
+      pathAvgEl.setAttribute('d', '');
+      pathRawEl.setAttribute('d', '');
       return;
     }
 
@@ -335,9 +335,10 @@
     }
     gridGroup.innerHTML = gridHtml;
 
-    // AVG10は控えめな極小ドット(r=0.9)、NOWは前面にくっきり見えるドット(r=1.3)
-    let rawDotsHtml = '';
-    let avgDotsHtml = '';
+    let dRaw = '';
+    let dAvg = '';
+    let prevRawIdx = -999;
+    let prevAvgIdx = -999;
 
     for (let i = 0; i < sampleHistory.length; i++) {
       const item = sampleHistory[i];
@@ -349,16 +350,21 @@
       if (item.avg !== null) {
         const v = Math.max(0, Math.min(yMax, item.avg));
         const y = yBot - (v / yMax) * height;
-        avgDotsHtml += `<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="0.9" fill="#ffd43b" fill-opacity="0.85"/>`;
+        const cmd = (item.idx === prevAvgIdx + 1) ? 'L' : 'M';
+        dAvg += `${cmd}${x.toFixed(1)},${y.toFixed(1)} `;
+        prevAvgIdx = item.idx;
       }
+
       if (item.raw !== null) {
         const v = Math.max(0, Math.min(yMax, item.raw));
         const y = yBot - (v / yMax) * height;
-        rawDotsHtml += `<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="1.3" fill="#00e5ff"/>`;
+        const cmd = (item.idx === prevRawIdx + 1) ? 'L' : 'M';
+        dRaw += `${cmd}${x.toFixed(1)},${y.toFixed(1)} `;
+        prevRawIdx = item.idx;
       }
     }
-    dotsAvgGroup.innerHTML = avgDotsHtml;
-    dotsRawGroup.innerHTML = rawDotsHtml;
+    pathAvgEl.setAttribute('d', dAvg);
+    pathRawEl.setAttribute('d', dRaw);
   }
 
   function handleBleLine(line) {
