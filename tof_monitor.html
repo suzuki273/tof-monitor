@@ -387,8 +387,7 @@
     try {
       elMsgBox.textContent = 'デバイスを検索中...';
       bleDevice = await navigator.bluetooth.requestDevice({
-        filters: [{ namePrefix: 'ESP32' }],
-        optionalServices: [NUS_SERVICE_UUID]
+        filters: [{ services: [NUS_SERVICE_UUID] }]
       });
       bleDevice.addEventListener('gattserverdisconnected', () => {
         rxChar = null;
