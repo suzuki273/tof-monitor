@@ -396,7 +396,12 @@
           avgHistory.push(avgX10 < 0 ? null : (avgX10 / 10));
           if (rawHistory.length > MAX_POINTS) rawHistory.shift();
           if (avgHistory.length > MAX_POINTS) avgHistory.shift();
-          totalSamples++;
+          // 8番目の項目(total_samples)があればESP32-S3の基準と完全同期
+          if (p.length >= 8) {
+            totalSamples = parseInt(p[7], 10);
+          } else {
+            totalSamples++;
+          }
           renderChart();
         }
         updateUIControls();
