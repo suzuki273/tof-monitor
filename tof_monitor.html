@@ -350,8 +350,13 @@
           selectedRoi = roiVal;
         }
 
-        elValNow.textContent = (rawVal < 0) ? 'ERR' : rawVal;
-        elValNow.style.color = (rawVal < 0) ? '#ff5555' : '#00e5ff';
+        if (rawVal < 0) {
+          elValNow.textContent = (sensorState === 4) ? 'ERR' : '---';
+          elValNow.style.color = (sensorState === 4) ? '#ff5555' : '#00e5ff';
+        } else {
+          elValNow.textContent = rawVal;
+          elValNow.style.color = '#00e5ff';
+        }
         elValAvg.textContent = (avgX10 < 0) ? '---' : (avgX10 / 10).toFixed(1);
         elValErrCnt.textContent = errCnt;
         elValLastErr.textContent = lastErr;
