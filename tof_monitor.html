@@ -53,7 +53,7 @@
     white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
   }
   .metrics-grid {
-    display: grid; grid-template-columns: 1fr 1fr 0.8fr; gap: 8px;
+    display: grid; grid-template-columns: 1fr 1fr 0.85fr; gap: 8px;
   }
   .metric-box {
     background: #131920; border: 1px solid #263342;
@@ -63,8 +63,8 @@
   .metric-val { font-size: 26px; font-weight: 800; margin-top: 2px; line-height: 1.1; }
   .val-now { color: var(--cyan); }
   .val-avg { color: var(--yellow); }
-  .val-err { color: #ff8787; font-size: 20px; }
-  .sub-err { font-size: 11px; color: #ff6b6b; margin-top: 2px; }
+  .val-err { color: #ffc9c9; font-size: 20px; }
+  .sub-err { font-size: 15px; font-weight: 700; color: #ff8787; margin-top: 3px; letter-spacing: 0.5px; }
 
   /* グラフエリア */
   .chart-header {
@@ -208,7 +208,7 @@
   let selectedRoi = 16;
 
   // 時間軸基準の履歴バッファ（各要素: { idx: sampleIndex, raw: number|null, avg: number|null }）
-  const MAX_POINTS = 272;     // 25ms * 272 = 6.80秒幅
+  const MAX_POINTS = 272;      // 25ms * 272 = 6.80秒幅
   const SAMPLES_PER_2SEC = 80; // 25ms * 80 = 2.00秒
   let sampleHistory = [];
   let totalSamples = 0;
@@ -313,11 +313,9 @@
       return;
     }
 
-    // 右端のサンプル番号を基準に表示ウィンドウ（最大272サンプル分）を決定
     const latestIdx = totalSamples - 1;
     const oldestDisplayIdx = Math.max(0, latestIdx - (MAX_POINTS - 1));
 
-    // 2秒（80サンプル）ごとの縦破線と秒数ラベル描画
     let gridHtml = '';
     const rem = oldestDisplayIdx % SAMPLES_PER_2SEC;
     const firstTickSample = (rem === 0) ? oldestDisplayIdx : (oldestDisplayIdx + (SAMPLES_PER_2SEC - rem));
@@ -334,7 +332,6 @@
     }
     gridGroup.innerHTML = gridHtml;
 
-    // 折れ線も縦線とまったく同じ「latestIdx からのサンプル数差」でX座標を計算
     let ptsRaw = [];
     let ptsAvg = [];
 
@@ -406,14 +403,12 @@
           }
           const currentIdx = Math.max(0, totalSamples - 1);
 
-          // 同じサンプル番号の重複受信を防止し、履歴へ追加
           if (sampleHistory.length === 0 || sampleHistory[sampleHistory.length - 1].idx < currentIdx) {
             sampleHistory.push({
               idx: currentIdx,
               raw: (rawVal < 0) ? null : rawVal,
               avg: (avgX10 < 0) ? null : (avgX10 / 10)
             });
-            // 表示範囲（272サンプル）より古いデータは削除
             const minKeepIdx = Math.max(0, currentIdx - MAX_POINTS);
             while (sampleHistory.length > 0 && sampleHistory[0].idx < minKeepIdx) {
               sampleHistory.shift();
