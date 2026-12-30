@@ -224,7 +224,6 @@
     padding: 11px;
     font-size: 16px;
   }
-  /* ROI設定パネル（ESP32-S3 タイル3と同等の操作構成） */
   .roi-panel {
     background: var(--bg-card);
     border: 1px solid var(--border-dim);
@@ -352,7 +351,6 @@
     <button id="btnStop" class="btn btn-stop" disabled>Stop</button>
   </div>
 
-  <!-- ROI設定（ESP32-S3画面と同じ − / 値 / ＋ ＋ 4プリセット ＋ Apply ROI） -->
   <div class="roi-panel">
     <div id="lblRoiCurrent" class="roi-top-bar">ACTIVE ROI: 16x16 (FoV ~27 deg)</div>
 
@@ -398,7 +396,6 @@
   const avgSeries = new Array(GRAPH_POINTS).fill(null);
   const sampleIdxSeries = new Array(GRAPH_POINTS).fill(null);
 
-  // DOM要素
   const bleStatusEl   = document.getElementById('bleStatus');
   const btnBle        = document.getElementById('btnBle');
   const msgBox        = document.getElementById('msgBox');
@@ -422,6 +419,35 @@
 
   function setMsg(text) {
     msgBox.textContent = text;
+  }
+
+  function detectClientDeviceName() {
+    const ua = navigator.userAgent || '';
+    let os = 'Device';
+    if (/iPhone/i.test(ua)) {
+      os = 'iPhone';
+    } else if (/iPad/i.test(ua)) {
+      os = 'iPad';
+    } else if (/Android/i.test(ua)) {
+      os = 'Android';
+    } else if (/Windows NT 10\.0/i.test(ua)) {
+      os = 'Windows PC';
+    } else if (/Mac OS X/i.test(ua)) {
+      os = 'Mac';
+    }
+
+    let browser = '';
+    if (/Edg\//i.test(ua)) {
+      browser = 'Edge';
+    } else if (/Bluefy/i.test(ua)) {
+      browser = 'Bluefy';
+    } else if (/Chrome\//i.test(ua)) {
+      browser = 'Chrome';
+    } else if (/Safari\//i.test(ua)) {
+      browser = 'Safari';
+    }
+
+    return browser ? `${os} (${browser})` : os;
   }
 
   function estimateFovDeg(roiN) {
@@ -758,6 +784,10 @@
     btnBle.className = 'btn btn-disconnect';
     btnBle.disabled = false;
     setMsg('Connected. Synchronizing sensor state...');
+
+    // 接続直後にクライアント端末・ブラウザ名をESP32-S3へ通知
+    const clientName = detectClientDeviceName();
+    await sendBleCommand(`N,${clientName}`);
   }
 
   async function tryAutoReconnect(timeoutMs = 3500) {
