@@ -905,10 +905,12 @@
     try {
       const encoder = new TextEncoder();
       const data = encoder.encode(cmdStr + '\n');
-      if (rxChar.properties.writeWithoutResponse) {
-        await rxChar.writeValueWithoutResponse(data);
-      } else {
+      if (typeof rxChar.writeValueWithResponse === 'function') {
+        await rxChar.writeValueWithResponse(data);
+      } else if (typeof rxChar.writeValue === 'function') {
         await rxChar.writeValue(data);
+      } else {
+        await rxChar.writeValueWithoutResponse(data);
       }
     } catch (err) {
       setMsg(`Send Error: ${err.message}`);
