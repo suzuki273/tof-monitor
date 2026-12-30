@@ -29,7 +29,7 @@
     color: var(--text-main);
     font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
     padding: 10px;
-    max-width: 600px;
+    max-width: 560px;
     margin: 0 auto;
     user-select: none;
   }
@@ -48,7 +48,7 @@
     flex-direction: column;
   }
   .app-title {
-    font-size: 16px;
+    font-size: 15px;
     font-weight: 700;
     color: #ffffff;
   }
@@ -96,7 +96,7 @@
     padding: 8px 10px;
     font-size: 13px;
     color: var(--text-main);
-    min-height: 36px;
+    min-height: 38px;
     display: flex;
     align-items: center;
     margin-bottom: 8px;
@@ -201,7 +201,7 @@
   }
   canvas {
     width: 100%;
-    height: 190px;
+    height: 185px;
     display: block;
     background: #131920;
     border-radius: 4px;
@@ -215,51 +215,89 @@
   .btn-start {
     background: #2f9e44;
     border-color: #8ce99a;
-    padding: 12px;
+    padding: 11px;
     font-size: 16px;
   }
   .btn-stop {
     background: #c92a2a;
     border-color: #ff8787;
-    padding: 12px;
+    padding: 11px;
     font-size: 16px;
   }
+  /* ROI設定パネル（ESP32-S3 タイル3と同等の操作構成） */
   .roi-panel {
     background: var(--bg-card);
     border: 1px solid var(--border-dim);
     border-radius: 8px;
     padding: 8px 10px;
   }
-  .roi-header {
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
+  .roi-top-bar {
+    background: var(--bg-panel);
+    border: 1px solid var(--border-dim);
+    border-radius: 6px;
+    padding: 5px 8px;
+    text-align: center;
     font-size: 13px;
+    font-weight: 700;
+    color: var(--accent-cyan);
     margin-bottom: 8px;
   }
-  .roi-active {
-    color: var(--accent-cyan);
-    font-weight: 700;
+  .roi-top-bar.locked {
+    color: #ffcc00;
   }
-  .roi-controls {
-    display: flex;
-    gap: 6px;
-    align-items: center;
+  .roi-stepper-row {
+    display: grid;
+    grid-template-columns: 64px 1fr 64px;
+    gap: 8px;
+    margin-bottom: 8px;
   }
-  .roi-select {
+  .btn-step {
+    background: #2b3746;
+    border-color: var(--accent-blue);
+    font-size: 20px;
+    padding: 6px 0;
+  }
+  .roi-target-box {
     background: var(--bg-panel);
-    color: #ffffff;
-    border: 1px solid var(--accent-blue);
-    border-radius: 6px;
-    padding: 7px 10px;
-    font-size: 14px;
+    border: 2px solid var(--accent-blue);
+    border-radius: 8px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 24px;
     font-weight: 700;
-    flex: 1;
+    color: #ffffff;
   }
-  .btn-roi {
+  .roi-preset-row {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 6px;
+    margin-bottom: 8px;
+  }
+  .btn-preset {
+    background: #25303d;
+    border: 1px solid #4a5d73;
+    border-radius: 6px;
+    padding: 7px 0;
+    font-size: 13px;
+    font-weight: 700;
+    color: #ffffff;
+    cursor: pointer;
+  }
+  .btn-preset.selected {
     background: #0077b6;
-    border-color: #00e5ff;
-    padding: 7px 14px;
+    border-color: var(--accent-cyan);
+  }
+  .btn-preset:disabled {
+    opacity: 0.35;
+    cursor: not-allowed;
+  }
+  .btn-apply-roi {
+    width: 100%;
+    background: #1b7f46;
+    border-color: #69db7c;
+    padding: 10px;
+    font-size: 15px;
   }
 </style>
 </head>
@@ -306,7 +344,7 @@
       <span class="legend-now">● NOW [mm]</span>
       <span class="legend-avg">● AVG10 [mm]</span>
     </div>
-    <canvas id="distChart" width="560" height="220"></canvas>
+    <canvas id="distChart" width="540" height="210"></canvas>
   </div>
 
   <div class="ctrl-row">
@@ -314,23 +352,24 @@
     <button id="btnStop" class="btn btn-stop" disabled>Stop</button>
   </div>
 
+  <!-- ROI設定（ESP32-S3画面と同じ − / 値 / ＋ ＋ 4プリセット ＋ Apply ROI） -->
   <div class="roi-panel">
-    <div class="roi-header">
-      <span>ROI Setting (Stop to edit)</span>
-      <span id="lblActiveRoi" class="roi-active">ACTIVE: 16x16</span>
+    <div id="lblRoiCurrent" class="roi-top-bar">ACTIVE ROI: 16x16 (FoV ~27 deg)</div>
+
+    <div class="roi-stepper-row">
+      <button id="btnRoiMinus" class="btn btn-step" disabled>-</button>
+      <div id="lblRoiTarget" class="roi-target-box">16x16</div>
+      <button id="btnRoiPlus" class="btn btn-step" disabled>+</button>
     </div>
-    <div class="roi-controls">
-      <select id="selRoi" class="roi-select" disabled>
-        <option value="4">4 x 4 (~15 deg)</option>
-        <option value="6">6 x 6 (~17 deg)</option>
-        <option value="8">8 x 8 (~19 deg)</option>
-        <option value="10">10 x 10 (~21 deg)</option>
-        <option value="12">12 x 12 (~23 deg)</option>
-        <option value="14">14 x 14 (~25 deg)</option>
-        <option value="16" selected>16 x 16 (~27 deg)</option>
-      </select>
-      <button id="btnApplyRoi" class="btn btn-roi" disabled>Apply ROI</button>
+
+    <div class="roi-preset-row">
+      <button class="btn-preset" data-roi="4" disabled>4x4</button>
+      <button class="btn-preset" data-roi="8" disabled>8x8</button>
+      <button class="btn-preset" data-roi="12" disabled>12x12</button>
+      <button class="btn-preset selected" data-roi="16" disabled>16x16</button>
     </div>
+
+    <button id="btnApplyRoi" class="btn btn-apply-roi" disabled>Apply ROI</button>
   </div>
 
 <script>
@@ -352,32 +391,71 @@
 
   let sensorState = 0; // 0:UNINIT, 1:INIT, 2:FAIL, 3:STOPPED, 4:MEASURING
   let activeRoi = 16;
+  let selectedRoi = 16;
   let lastTotalSamples = 0;
 
-  // グラフデータ配列（最新が末尾）
   const rawSeries = new Array(GRAPH_POINTS).fill(null);
   const avgSeries = new Array(GRAPH_POINTS).fill(null);
   const sampleIdxSeries = new Array(GRAPH_POINTS).fill(null);
 
   // DOM要素
-  const bleStatusEl  = document.getElementById('bleStatus');
-  const btnBle       = document.getElementById('btnBle');
-  const msgBox       = document.getElementById('msgBox');
-  const valNowEl     = document.getElementById('valNow');
-  const valAvgEl     = document.getElementById('valAvg');
-  const valErrCntEl  = document.getElementById('valErrCnt');
-  const valLastErrEl = document.getElementById('valLastErr');
-  const valStateEl   = document.getElementById('valState');
-  const btnStart     = document.getElementById('btnStart');
-  const btnStop      = document.getElementById('btnStop');
-  const lblActiveRoi = document.getElementById('lblActiveRoi');
-  const selRoi       = document.getElementById('selRoi');
-  const btnApplyRoi  = document.getElementById('btnApplyRoi');
-  const canvas       = document.getElementById('distChart');
-  const ctx          = canvas.getContext('2d');
+  const bleStatusEl   = document.getElementById('bleStatus');
+  const btnBle        = document.getElementById('btnBle');
+  const msgBox        = document.getElementById('msgBox');
+  const valNowEl      = document.getElementById('valNow');
+  const valAvgEl      = document.getElementById('valAvg');
+  const valErrCntEl   = document.getElementById('valErrCnt');
+  const valLastErrEl  = document.getElementById('valLastErr');
+  const valStateEl    = document.getElementById('valState');
+  const btnStart      = document.getElementById('btnStart');
+  const btnStop       = document.getElementById('btnStop');
+
+  const lblRoiCurrent = document.getElementById('lblRoiCurrent');
+  const btnRoiMinus   = document.getElementById('btnRoiMinus');
+  const lblRoiTarget  = document.getElementById('lblRoiTarget');
+  const btnRoiPlus    = document.getElementById('btnRoiPlus');
+  const presetBtns    = Array.from(document.querySelectorAll('.btn-preset'));
+  const btnApplyRoi   = document.getElementById('btnApplyRoi');
+
+  const canvas        = document.getElementById('distChart');
+  const ctx           = canvas.getContext('2d');
 
   function setMsg(text) {
     msgBox.textContent = text;
+  }
+
+  function estimateFovDeg(roiN) {
+    return 15 + Math.floor(((roiN - 4) * 12 + 6) / 12);
+  }
+
+  function refreshRoiUI() {
+    const isConnected = (bleDevice && bleDevice.gatt && bleDevice.gatt.connected);
+    const isStopped = isConnected && (sensorState === 3);
+
+    if (isConnected && sensorState === 4) {
+      lblRoiCurrent.textContent = `ACTIVE ROI: ${activeRoi}x${activeRoi} (Stop to edit)`;
+      lblRoiCurrent.classList.add('locked');
+    } else {
+      lblRoiCurrent.textContent = `ACTIVE ROI: ${activeRoi}x${activeRoi} (FoV ~${estimateFovDeg(activeRoi)} deg)`;
+      lblRoiCurrent.classList.remove('locked');
+    }
+
+    lblRoiTarget.textContent = `${selectedRoi}x${selectedRoi}`;
+
+    btnRoiMinus.disabled = !(isStopped && selectedRoi > 4);
+    btnRoiPlus.disabled  = !(isStopped && selectedRoi < 16);
+
+    presetBtns.forEach(btn => {
+      const val = parseInt(btn.dataset.roi, 10);
+      btn.disabled = !isStopped;
+      if (val === selectedRoi) {
+        btn.classList.add('selected');
+      } else {
+        btn.classList.remove('selected');
+      }
+    });
+
+    btnApplyRoi.disabled = !(isStopped && selectedRoi !== activeRoi);
   }
 
   function resetGraphBuffers() {
@@ -393,42 +471,34 @@
     if (!isConnected) {
       btnStart.disabled = true;
       btnStop.disabled = true;
-      selRoi.disabled = true;
-      btnApplyRoi.disabled = true;
       valStateEl.textContent = 'OFFLINE';
       valStateEl.style.color = '#88a0b8';
+      refreshRoiUI();
       return;
     }
 
     if (sensorState === 4) { // MEASURING
       btnStart.disabled = true;
       btnStop.disabled = false;
-      selRoi.disabled = true;
-      btnApplyRoi.disabled = true;
       valStateEl.textContent = 'MEASURING';
       valStateEl.style.color = '#74c0fc';
     } else if (sensorState === 3) { // STOPPED
       btnStart.disabled = false;
       btnStop.disabled = true;
-      selRoi.disabled = false;
-      btnApplyRoi.disabled = false;
       valStateEl.textContent = 'STOPPED';
       valStateEl.style.color = '#8ce99a';
     } else if (sensorState === 2) { // INIT_FAILED
       btnStart.disabled = true;
       btnStop.disabled = true;
-      selRoi.disabled = true;
-      btnApplyRoi.disabled = true;
       valStateEl.textContent = 'INIT FAIL';
       valStateEl.style.color = '#ff8787';
     } else {
       btnStart.disabled = true;
       btnStop.disabled = true;
-      selRoi.disabled = true;
-      btnApplyRoi.disabled = true;
       valStateEl.textContent = 'INIT...';
       valStateEl.style.color = '#ffd43b';
     }
+    refreshRoiUI();
   }
 
   function selectAutoScaleMax(peak) {
@@ -455,7 +525,6 @@
     ctx.fillStyle = '#131920';
     ctx.fillRect(0, 0, W, H);
 
-    // ピーク値計算
     let peak = 0;
     for (let i = 0; i < GRAPH_POINTS; i++) {
       if (rawSeries[i] !== null && rawSeries[i] > peak) peak = rawSeries[i];
@@ -463,12 +532,10 @@
     }
     const yMax = selectAutoScaleMax(peak);
 
-    // プロット枠線（左右の境界線含む）
     ctx.strokeStyle = '#3a4a5e';
     ctx.lineWidth = 1;
     ctx.strokeRect(padL + 0.5, padT + 0.5, plotW, plotH);
 
-    // 水平グリッド＆Y軸ラベル
     ctx.font = '12px sans-serif';
     ctx.textAlign = 'right';
     ctx.textBaseline = 'middle';
@@ -488,7 +555,6 @@
       ctx.fillText(String(val), padL - 6, y);
     });
 
-    // 2秒ごとの垂直時間グリッド＆秒数ラベル
     ctx.textAlign = 'center';
     ctx.textBaseline = 'top';
     for (let i = 0; i < GRAPH_POINTS; i++) {
@@ -514,7 +580,6 @@
     ctx.textAlign = 'right';
     ctx.fillText('[sec]', W - 2, padT + plotH + 4);
 
-    // 系列描画ヘルパー（急激な距離変化も途切れず等幅1.0pxで接続）
     function plotSeries(arr, color, drawLatestDot) {
       ctx.save();
       ctx.strokeStyle = color;
@@ -568,7 +633,6 @@
     if (line.startsWith('M,')) {
       const msg = line.substring(2);
       setMsg(msg);
-      // メッセージ内容に基づく状態同期の保険
       if (msg.startsWith('Measurement stopped')) {
         sensorState = 3;
         updateControlsByState();
@@ -581,7 +645,6 @@
     }
 
     if (line.startsWith('D,')) {
-      // D,state,raw,avg_x10,err_cnt,last_err,roi,total_samples
       const parts = line.split(',');
       if (parts.length < 8) return;
 
@@ -596,12 +659,9 @@
       if (!Number.isNaN(st)) {
         sensorState = st;
       }
-      if (!Number.isNaN(roi) && roi >= 4 && roi <= 16) {
+      if (!Number.isNaN(roi) && roi >= 4 && roi <= 16 && roi !== activeRoi) {
         activeRoi = roi;
-        lblActiveRoi.textContent = `ACTIVE: ${activeRoi}x${activeRoi}`;
-        if (sensorState === 3 && document.activeElement !== selRoi) {
-          selRoi.value = String(activeRoi);
-        }
+        selectedRoi = roi;
       }
 
       if (!Number.isNaN(errCnt)) {
@@ -611,7 +671,6 @@
         valLastErrEl.textContent = lastErr;
       }
 
-      // NOW表示
       if (sensorState !== 4) {
         valNowEl.textContent = '---';
         valNowEl.classList.remove('err');
@@ -623,14 +682,12 @@
         valNowEl.classList.remove('err');
       }
 
-      // AVG10表示
       if (sensorState !== 4 || avgX10 < 0) {
         valAvgEl.textContent = '---';
       } else {
         valAvgEl.textContent = (avgX10 / 10).toFixed(1);
       }
 
-      // 新しいサンプルが追加された場合のみリングバッファをシフト
       if (!Number.isNaN(totalSamples) && totalSamples > 0) {
         if (totalSamples < lastTotalSamples) {
           resetGraphBuffers();
@@ -703,7 +760,6 @@
     setMsg('Connected. Synchronizing sensor state...');
   }
 
-  // Edge / Chrome 用：許可済みデバイスへのダイアログなし自動再接続
   async function tryAutoReconnect(timeoutMs = 3500) {
     if (!navigator.bluetooth || typeof navigator.bluetooth.getDevices !== 'function') {
       return false;
@@ -775,7 +831,6 @@
     btnBle.disabled = true;
 
     try {
-      // まずEdge/Chromeの自動再接続を試行
       const autoOk = await tryAutoReconnect(isAutoBoot ? 3000 : 2500);
       if (autoOk) {
         isConnecting = false;
@@ -783,7 +838,6 @@
       }
 
       if (isAutoBoot) {
-        // ページ読み込み時の自動探索で見つからなければ待機状態に戻す
         bleStatusEl.textContent = 'BLE: Disconnected';
         bleStatusEl.className = 'ble-status';
         btnBle.disabled = false;
@@ -791,7 +845,6 @@
         return;
       }
 
-      // 見つからない場合や初回は従来の選択ダイアログを表示
       bleStatusEl.textContent = 'BLE: Selecting...';
       bleStatusEl.className = 'ble-status scanning';
 
@@ -848,14 +901,39 @@
     sendBleCommand('e');
   });
 
+  btnRoiMinus.addEventListener('click', () => {
+    if (selectedRoi > 4) {
+      selectedRoi--;
+      refreshRoiUI();
+    }
+  });
+
+  btnRoiPlus.addEventListener('click', () => {
+    if (selectedRoi < 16) {
+      selectedRoi++;
+      refreshRoiUI();
+    }
+  });
+
+  presetBtns.forEach(btn => {
+    btn.addEventListener('click', () => {
+      const val = parseInt(btn.dataset.roi, 10);
+      if (val >= 4 && val <= 16) {
+        selectedRoi = val;
+        refreshRoiUI();
+      }
+    });
+  });
+
   btnApplyRoi.addEventListener('click', () => {
-    const val = selRoi.value;
-    sendBleCommand(`r${val}`);
+    if (selectedRoi !== activeRoi) {
+      sendBleCommand(`r${selectedRoi}`);
+    }
   });
 
   drawChart();
+  refreshRoiUI();
 
-  // ページ表示時にEdge/Chromeの自動再接続を試みる
   window.addEventListener('load', () => {
     connectBle(true);
   });
