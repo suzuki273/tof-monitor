@@ -386,6 +386,7 @@
   let txChar = null;
   let rxBuffer = '';
   let isConnecting = false;
+  let wakeLockSentinel = null;
 
   let sensorState = 0; // 0:UNINIT, 1:INIT, 2:FAIL, 3:STOPPED, 4:MEASURING
   let activeRoi = 16;
@@ -416,6 +417,41 @@
 
   const canvas        = document.getElementById('distChart');
   const ctx           = canvas.getContext('2d');
+
+  // Screen Wake Lock API: 取得
+  async function requestWakeLock() {
+    if (!('wakeLock' in navigator)) return;
+    if (wakeLockSentinel !== null) return;
+    try {
+      wakeLockSentinel = await navigator.wakeLock.request('screen');
+      wakeLockSentinel.addEventListener('release', () => {
+        wakeLockSentinel = null;
+      });
+    } catch (err) {
+      wakeLockSentinel = null;
+    }
+  }
+
+  // Screen Wake Lock API: 解放
+  async function releaseWakeLock() {
+    if (wakeLockSentinel !== null) {
+      try {
+        await wakeLockSentinel.release();
+      } catch (err) {
+        // ignore
+      }
+      wakeLockSentinel = null;
+    }
+  }
+
+  // バックグラウンド復帰時にBLE接続中であればWake Lockを再取得
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'visible') {
+      if (bleDevice && bleDevice.gatt && bleDevice.gatt.connected) {
+        requestWakeLock();
+      }
+    }
+  });
 
   function setMsg(text) {
     msgBox.textContent = text;
@@ -749,6 +785,7 @@
   }
 
   function onDisconnected() {
+    releaseWakeLock();
     bleStatusEl.textContent = 'BLE: Disconnected';
     bleStatusEl.className = 'ble-status';
     btnBle.textContent = 'Connect';
@@ -785,7 +822,8 @@
     btnBle.disabled = false;
     setMsg('Connected. Synchronizing sensor state...');
 
-    // 接続直後にクライアント端末・ブラウザ名をESP32-S3へ通知
+    await requestWakeLock();
+
     const clientName = detectClientDeviceName();
     await sendBleCommand(`N,${clientName}`);
   }
