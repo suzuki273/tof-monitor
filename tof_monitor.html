@@ -529,12 +529,10 @@
     return { os, browser };
   }
 
-  // 半角ASCII（0x20〜0x7E）以外とカンマを除外
   function sanitizeHalfWidth(str) {
     return (str || '').replace(/[^\x20-\x7E]/g, '').replace(/,/g, ' ');
   }
 
-  // 現在のOS名に合わせて "N,<os> (<nick>)" が23文字以内に収まるニックネーム最大長を計算
   function getMaxNicknameLength() {
     const { os } = detectOsAndBrowser();
     const overhead = `N,${os} ()`.length;
@@ -675,10 +673,10 @@
   function drawChart() {
     const W = canvas.width;
     const H = canvas.height;
-    const padL = 46;
+    const padL = 52;
     const padR = 14;
     const padT = 12;
-    const padB = 22;
+    const padB = 25;
     const plotW = W - padL - padR;
     const plotH = H - padT - padB;
 
@@ -697,7 +695,7 @@
     ctx.lineWidth = 1;
     ctx.strokeRect(padL + 0.5, padT + 0.5, plotW, plotH);
 
-    ctx.font = '12px sans-serif';
+    // Y軸目盛り数値（14px）＋上端数値の下に[mm]（12px）
     ctx.textAlign = 'right';
     ctx.textBaseline = 'middle';
     const yTicks = [yMax, Math.round(yMax / 2), 0];
@@ -712,10 +710,18 @@
         ctx.stroke();
         ctx.restore();
       }
+      ctx.font = 'bold 14px sans-serif';
       ctx.fillStyle = '#88a0b8';
       ctx.fillText(String(val), padL - 6, y);
+      if (idx === 0) {
+        ctx.font = '12px sans-serif';
+        ctx.fillStyle = '#a5d8ff';
+        ctx.fillText('[mm]', padL - 6, y + 16);
+      }
     });
 
+    // X軸目盛り数値（14px）
+    ctx.font = 'bold 14px sans-serif';
     ctx.textAlign = 'center';
     ctx.textBaseline = 'top';
     for (let i = 0; i < GRAPH_POINTS; i++) {
@@ -737,9 +743,10 @@
       }
     }
 
+    ctx.font = '12px sans-serif';
     ctx.fillStyle = '#a5d8ff';
     ctx.textAlign = 'right';
-    ctx.fillText('[sec]', W - 2, padT + plotH + 4);
+    ctx.fillText('[sec]', W - 2, padT + plotH + 5);
 
     function plotSeries(arr, color, drawLatestDot) {
       ctx.save();
