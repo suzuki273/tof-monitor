@@ -28,7 +28,7 @@
     background-color: var(--bg-main);
     color: var(--text-main);
     font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
-    padding: 8px 10px;
+    padding: 6px 10px;
     max-width: 560px;
     margin: 0 auto;
     user-select: none;
@@ -40,8 +40,8 @@
     background: var(--bg-card);
     border: 1px solid var(--border-dim);
     border-radius: 8px;
-    padding: 7px 12px;
-    margin-bottom: 7px;
+    padding: 6px 10px;
+    margin-bottom: 5px;
   }
   .title-area {
     display: flex;
@@ -51,10 +51,10 @@
     font-size: 15px;
     font-weight: 700;
     color: #ffffff;
-    line-height: 1.25;
+    line-height: 1.2;
   }
   .ble-status {
-    font-size: 12px;
+    font-size: 11px;
     color: var(--text-muted);
     margin-top: 2px;
   }
@@ -68,8 +68,8 @@
   .btn {
     border: 2px solid transparent;
     border-radius: 8px;
-    padding: 7px 14px;
-    font-size: 14px;
+    padding: 6px 13px;
+    font-size: 13px;
     font-weight: 700;
     color: #ffffff;
     cursor: pointer;
@@ -90,40 +90,86 @@
     background: #1971c2;
     border-color: #74c0fc;
   }
+  /* ニックネーム1行入力バー */
+  .nick-bar {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    background: var(--bg-card);
+    border: 1px solid var(--border-dim);
+    border-radius: 8px;
+    padding: 4px 8px;
+    margin-bottom: 5px;
+  }
+  .nick-label {
+    font-size: 11px;
+    font-weight: 700;
+    color: var(--text-muted);
+    white-space: nowrap;
+  }
+  .nick-input {
+    flex: 1;
+    min-width: 0;
+    background: var(--bg-panel);
+    border: 1px solid var(--border-dim);
+    border-radius: 5px;
+    padding: 4px 8px;
+    font-size: 13px;
+    color: #ffffff;
+    outline: none;
+    user-select: text;
+  }
+  .nick-input:focus {
+    border-color: var(--accent-cyan);
+  }
+  .btn-nick-save {
+    background: #2b3746;
+    border: 1px solid var(--accent-blue);
+    border-radius: 5px;
+    padding: 4px 10px;
+    font-size: 12px;
+    font-weight: 700;
+    color: #ffffff;
+    cursor: pointer;
+    white-space: nowrap;
+  }
+  .btn-nick-save:active {
+    transform: scale(0.97);
+  }
   .msg-box {
     background: var(--bg-card);
     border: 1px solid var(--border-dim);
     border-radius: 8px;
-    padding: 6px 10px;
-    font-size: 13px;
+    padding: 5px 10px;
+    font-size: 12px;
     color: var(--text-main);
-    min-height: 34px;
+    min-height: 30px;
     display: flex;
     align-items: center;
-    margin-bottom: 7px;
+    margin-bottom: 5px;
     word-break: break-word;
   }
   .metrics-grid {
     display: grid;
     grid-template-columns: 1fr 1fr;
     gap: 8px;
-    margin-bottom: 7px;
+    margin-bottom: 5px;
   }
   .metric-card {
     background: var(--bg-panel);
     border: 2px solid var(--accent-blue);
     border-radius: 8px;
-    padding: 6px 10px;
+    padding: 5px 10px;
     text-align: center;
   }
   .metric-label {
     font-size: 11px;
     color: var(--text-muted);
     text-align: left;
-    margin-bottom: 2px;
+    margin-bottom: 1px;
   }
   .metric-value {
-    font-size: 28px;
+    font-size: 27px;
     font-weight: 700;
     line-height: 1.1;
     font-variant-numeric: tabular-nums;
@@ -133,7 +179,7 @@
   }
   .val-now.err {
     color: var(--accent-red);
-    font-size: 22px;
+    font-size: 21px;
   }
   .val-avg {
     color: var(--accent-yellow);
@@ -142,32 +188,32 @@
     display: grid;
     grid-template-columns: 1fr 1fr;
     gap: 8px;
-    margin-bottom: 7px;
+    margin-bottom: 5px;
   }
   .sub-card {
     background: var(--bg-card);
     border: 1px solid var(--border-dim);
     border-radius: 8px;
-    padding: 5px 10px;
+    padding: 4px 10px;
     text-align: center;
     display: flex;
     flex-direction: column;
     justify-content: center;
   }
   .sub-label {
-    font-size: 11px;
+    font-size: 10px;
     color: var(--text-muted);
     text-align: left;
     margin-bottom: 1px;
   }
   .sub-val-err-cnt {
-    font-size: 18px;
+    font-size: 17px;
     font-weight: 700;
     color: #ffcc00;
     line-height: 1.15;
   }
   .sub-val-last-err {
-    font-size: 20px;
+    font-size: 19px;
     font-weight: 800;
     color: #ff4d4f;
     letter-spacing: 0.5px;
@@ -177,32 +223,32 @@
     display: grid;
     grid-template-columns: 1fr 1fr;
     gap: 8px;
-    margin-bottom: 7px;
+    margin-bottom: 5px;
   }
   .btn-start {
     background: #2f9e44;
     border-color: #8ce99a;
-    padding: 10px;
-    font-size: 16px;
+    padding: 8px;
+    font-size: 15px;
   }
   .btn-stop {
     background: #c92a2a;
     border-color: #ff8787;
-    padding: 10px;
-    font-size: 16px;
+    padding: 8px;
+    font-size: 15px;
   }
   .chart-panel {
     background: var(--bg-panel);
     border: 1px solid var(--border-dim);
     border-radius: 8px;
-    padding: 7px 8px;
-    margin-bottom: 7px;
+    padding: 6px 8px;
+    margin-bottom: 5px;
   }
   .chart-header {
     display: flex;
     justify-content: space-between;
-    font-size: 12px;
-    margin-bottom: 4px;
+    font-size: 11px;
+    margin-bottom: 3px;
     padding: 0 4px;
   }
   .legend-now {
@@ -215,7 +261,7 @@
   }
   canvas {
     width: 100%;
-    height: 195px;
+    height: 175px;
     display: block;
     background: #131920;
     border-radius: 4px;
@@ -224,33 +270,33 @@
     background: var(--bg-card);
     border: 1px solid var(--border-dim);
     border-radius: 8px;
-    padding: 8px 10px;
+    padding: 6px 8px;
   }
   .roi-top-bar {
     background: var(--bg-panel);
     border: 1px solid var(--border-dim);
     border-radius: 6px;
-    padding: 5px 8px;
+    padding: 4px 8px;
     text-align: center;
-    font-size: 13px;
+    font-size: 12px;
     font-weight: 700;
     color: var(--accent-cyan);
-    margin-bottom: 7px;
+    margin-bottom: 6px;
   }
   .roi-top-bar.locked {
     color: #ffcc00;
   }
   .roi-stepper-row {
     display: grid;
-    grid-template-columns: 64px 1fr 64px;
+    grid-template-columns: 60px 1fr 60px;
     gap: 8px;
-    margin-bottom: 7px;
+    margin-bottom: 6px;
   }
   .btn-step {
     background: #2b3746;
     border-color: var(--accent-blue);
-    font-size: 20px;
-    padding: 6px 0;
+    font-size: 19px;
+    padding: 4px 0;
   }
   .roi-target-box {
     background: var(--bg-panel);
@@ -259,7 +305,7 @@
     display: flex;
     align-items: center;
     justify-content: center;
-    font-size: 22px;
+    font-size: 20px;
     font-weight: 700;
     color: #ffffff;
   }
@@ -267,14 +313,14 @@
     display: grid;
     grid-template-columns: repeat(4, 1fr);
     gap: 6px;
-    margin-bottom: 7px;
+    margin-bottom: 6px;
   }
   .btn-preset {
     background: #25303d;
     border: 1px solid #4a5d73;
     border-radius: 6px;
-    padding: 7px 0;
-    font-size: 13px;
+    padding: 6px 0;
+    font-size: 12px;
     font-weight: 700;
     color: #ffffff;
     cursor: pointer;
@@ -291,8 +337,8 @@
     width: 100%;
     background: #1b7f46;
     border-color: #69db7c;
-    padding: 9px;
-    font-size: 15px;
+    padding: 8px;
+    font-size: 14px;
   }
 </style>
 </head>
@@ -304,6 +350,12 @@
       <span id="bleStatus" class="ble-status">BLE: Disconnected</span>
     </div>
     <button id="btnBle" class="btn btn-connect">Connect</button>
+  </div>
+
+  <div class="nick-bar">
+    <span class="nick-label">Nickname:</span>
+    <input id="inpNickname" class="nick-input" type="text" maxlength="18" placeholder="Default browser name">
+    <button id="btnSaveNick" class="btn-nick-save">Save</button>
   </div>
 
   <div id="msgBox" class="msg-box">Ready. Press Connect to pair with ESP32-VL53L1X.</div>
@@ -340,7 +392,7 @@
       <span class="legend-now">● NOW [mm]</span>
       <span class="legend-avg">● AVG10 [mm]</span>
     </div>
-    <canvas id="distChart" width="540" height="215"></canvas>
+    <canvas id="distChart" width="540" height="195"></canvas>
   </div>
 
   <div class="roi-panel">
@@ -368,6 +420,7 @@
   const RX_CHAR_UUID = '6e400002-b5a3-f393-e0a9-e50e24dcca9e';
   const TX_CHAR_UUID = '6e400003-b5a3-f393-e0a9-e50e24dcca9e';
   const TARGET_NAME  = 'ESP32-VL53L1X';
+  const NICK_STORAGE_KEY = 'tof400c_device_nickname';
 
   const GRAPH_POINTS    = 272;
   const PIXELS_PER_2SEC = 80;
@@ -391,6 +444,8 @@
 
   const bleStatusEl   = document.getElementById('bleStatus');
   const btnBle        = document.getElementById('btnBle');
+  const inpNickname   = document.getElementById('inpNickname');
+  const btnSaveNick   = document.getElementById('btnSaveNick');
   const msgBox        = document.getElementById('msgBox');
   const valNowEl      = document.getElementById('valNow');
   const valAvgEl      = document.getElementById('valAvg');
@@ -409,7 +464,7 @@
   const canvas        = document.getElementById('distChart');
   const ctx           = canvas.getContext('2d');
 
-  // Screen Wake Lock API: 取得
+  // Screen Wake Lock API
   async function requestWakeLock() {
     if (!('wakeLock' in navigator)) return;
     if (wakeLockSentinel !== null) return;
@@ -423,7 +478,6 @@
     }
   }
 
-  // Screen Wake Lock API: 解放
   async function releaseWakeLock() {
     if (wakeLockSentinel !== null) {
       try {
@@ -447,7 +501,7 @@
     msgBox.textContent = text;
   }
 
-  function detectClientDeviceName() {
+  function detectOsAndBrowser() {
     const ua = navigator.userAgent || '';
     let os = 'Device';
     if (/iPhone/i.test(ua)) {
@@ -472,8 +526,56 @@
     } else if (/Safari\//i.test(ua)) {
       browser = 'Safari';
     }
+    return { os, browser };
+  }
 
+  function buildClientDeviceLabel() {
+    const { os, browser } = detectOsAndBrowser();
+    let savedNick = '';
+    try {
+      savedNick = (localStorage.getItem(NICK_STORAGE_KEY) || '').trim();
+    } catch (e) {
+      savedNick = (inpNickname.value || '').trim();
+    }
+
+    // コマンド区切り文字干渉防止のためカンマ・改行を除去
+    savedNick = savedNick.replace(/[,\r\n]/g, ' ').trim();
+    if (savedNick.length > 0) {
+      return `${os} (${savedNick})`;
+    }
     return browser ? `${os} (${browser})` : os;
+  }
+
+  function initNicknameUI() {
+    const { browser } = detectOsAndBrowser();
+    inpNickname.placeholder = browser ? `Default: ${browser}` : 'Enter nickname';
+    try {
+      const saved = localStorage.getItem(NICK_STORAGE_KEY) || '';
+      inpNickname.value = saved;
+    } catch (e) {
+      // ignore storage restriction
+    }
+  }
+
+  async function saveNickname() {
+    const raw = (inpNickname.value || '').replace(/[,\r\n]/g, ' ').trim();
+    inpNickname.value = raw;
+    try {
+      if (raw.length > 0) {
+        localStorage.setItem(NICK_STORAGE_KEY, raw);
+      } else {
+        localStorage.removeItem(NICK_STORAGE_KEY);
+      }
+    } catch (e) {
+      // ignore
+    }
+
+    const fullLabel = buildClientDeviceLabel();
+    setMsg(`Device label saved: "${fullLabel}"`);
+
+    if (bleDevice && bleDevice.gatt && bleDevice.gatt.connected && rxChar) {
+      await sendBleCommand(`N,${fullLabel}`);
+    }
   }
 
   function estimateFovDeg(roiN) {
@@ -801,8 +903,8 @@
 
     await requestWakeLock();
 
-    const clientName = detectClientDeviceName();
-    await sendBleCommand(`N,${clientName}`);
+    const clientLabel = buildClientDeviceLabel();
+    await sendBleCommand(`N,${clientLabel}`);
   }
 
   async function tryAutoReconnect(timeoutMs = 3500) {
@@ -940,6 +1042,17 @@
     }
   });
 
+  btnSaveNick.addEventListener('click', () => {
+    saveNickname();
+  });
+
+  inpNickname.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter') {
+      inpNickname.blur();
+      saveNickname();
+    }
+  });
+
   btnStart.addEventListener('click', () => {
     sendBleCommand('s');
   });
@@ -978,6 +1091,7 @@
     }
   });
 
+  initNicknameUI();
   drawChart();
   refreshRoiUI();
 
