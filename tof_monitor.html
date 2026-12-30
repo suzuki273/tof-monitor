@@ -354,7 +354,7 @@
 
   <div class="nick-bar">
     <span class="nick-label">Nickname:</span>
-    <input id="inpNickname" class="nick-input" type="text" maxlength="18" placeholder="Default browser name">
+    <input id="inpNickname" class="nick-input" type="url" inputmode="latin" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" maxlength="8" placeholder="Default (ASCII)">
     <button id="btnSaveNick" class="btn-nick-save">Save</button>
   </div>
 
@@ -421,6 +421,7 @@
   const TX_CHAR_UUID = '6e400003-b5a3-f393-e0a9-e50e24dcca9e';
   const TARGET_NAME  = 'ESP32-VL53L1X';
   const NICK_STORAGE_KEY = 'tof400c_device_nickname';
+  const MAX_BLE_CMD_BYTES = 23; // ESP32側 ble_cmd[24] の有効最大文字数
 
   const GRAPH_POINTS    = 272;
   const PIXELS_PER_2SEC = 80;
@@ -529,40 +530,60 @@
     return { os, browser };
   }
 
+  // 半角ASCII（0x20〜0x7E）以外とカンマを除外
+  function sanitizeHalfWidth(str) {
+    return (str || '').replace(/[^\x20-\x7E]/g, '').replace(/,/g, ' ');
+  }
+
+  // 現在のOS名に合わせて "N,<os> (<nick>)" が23文字以内に収まるニックネーム最大長を計算
+  function getMaxNicknameLength() {
+    const { os } = detectOsAndBrowser();
+    const overhead = `N,${os} ()`.length;
+    return Math.max(1, MAX_BLE_CMD_BYTES - overhead);
+  }
+
   function buildClientDeviceLabel() {
     const { os, browser } = detectOsAndBrowser();
+    const maxNickLen = getMaxNicknameLength();
     let savedNick = '';
     try {
-      savedNick = (localStorage.getItem(NICK_STORAGE_KEY) || '').trim();
+      savedNick = sanitizeHalfWidth(localStorage.getItem(NICK_STORAGE_KEY) || '').trim();
     } catch (e) {
-      savedNick = (inpNickname.value || '').trim();
+      savedNick = sanitizeHalfWidth(inpNickname.value || '').trim();
     }
 
-    // コマンド区切り文字干渉防止のためカンマ・改行を除去
-    savedNick = savedNick.replace(/[,\r\n]/g, ' ').trim();
     if (savedNick.length > 0) {
-      return `${os} (${savedNick})`;
+      const trimmedNick = savedNick.slice(0, maxNickLen);
+      return `${os} (${trimmedNick})`;
     }
-    return browser ? `${os} (${browser})` : os;
+    const defaultLabel = browser ? `${os} (${browser})` : os;
+    return defaultLabel.slice(0, MAX_BLE_CMD_BYTES - 2);
   }
 
   function initNicknameUI() {
     const { browser } = detectOsAndBrowser();
-    inpNickname.placeholder = browser ? `Default: ${browser}` : 'Enter nickname';
+    const maxNickLen = getMaxNicknameLength();
+    inpNickname.maxLength = maxNickLen;
+    inpNickname.placeholder = browser
+      ? `Default: ${browser} (max ${maxNickLen} chars)`
+      : `ASCII max ${maxNickLen} chars`;
+
     try {
-      const saved = localStorage.getItem(NICK_STORAGE_KEY) || '';
+      const saved = sanitizeHalfWidth(localStorage.getItem(NICK_STORAGE_KEY) || '').trim().slice(0, maxNickLen);
       inpNickname.value = saved;
     } catch (e) {
-      // ignore storage restriction
+      // ignore
     }
   }
 
   async function saveNickname() {
-    const raw = (inpNickname.value || '').replace(/[,\r\n]/g, ' ').trim();
-    inpNickname.value = raw;
+    const maxNickLen = getMaxNicknameLength();
+    const cleaned = sanitizeHalfWidth(inpNickname.value || '').trim().slice(0, maxNickLen);
+    inpNickname.value = cleaned;
+
     try {
-      if (raw.length > 0) {
-        localStorage.setItem(NICK_STORAGE_KEY, raw);
+      if (cleaned.length > 0) {
+        localStorage.setItem(NICK_STORAGE_KEY, cleaned);
       } else {
         localStorage.removeItem(NICK_STORAGE_KEY);
       }
@@ -571,7 +592,7 @@
     }
 
     const fullLabel = buildClientDeviceLabel();
-    setMsg(`Device label saved: "${fullLabel}"`);
+    setMsg(`Saved: "${fullLabel}" (ASCII only, max ${maxNickLen} chars)`);
 
     if (bleDevice && bleDevice.gatt && bleDevice.gatt.connected && rxChar) {
       await sendBleCommand(`N,${fullLabel}`);
@@ -1042,12 +1063,28 @@
     }
   });
 
+  // 入力中（IME未確定中を除く）に半角文字・最大長をフィルタリング
+  inpNickname.addEventListener('input', (e) => {
+    if (e.isComposing) return;
+    const maxNickLen = getMaxNicknameLength();
+    const filtered = sanitizeHalfWidth(inpNickname.value).slice(0, maxNickLen);
+    if (inpNickname.value !== filtered) {
+      inpNickname.value = filtered;
+    }
+  });
+
+  // 日本語IME変換確定時に全角文字を自動除外
+  inpNickname.addEventListener('compositionend', () => {
+    const maxNickLen = getMaxNicknameLength();
+    inpNickname.value = sanitizeHalfWidth(inpNickname.value).slice(0, maxNickLen);
+  });
+
   btnSaveNick.addEventListener('click', () => {
     saveNickname();
   });
 
   inpNickname.addEventListener('keydown', (e) => {
-    if (e.key === 'Enter') {
+    if (e.key === 'Enter' && !e.isComposing) {
       inpNickname.blur();
       saveNickname();
     }
