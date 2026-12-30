@@ -90,7 +90,6 @@
     background: #1971c2;
     border-color: #74c0fc;
   }
-  /* ニックネーム1行入力バー */
   .nick-bar {
     display: flex;
     align-items: center;
@@ -784,8 +783,9 @@
       ctx.restore();
     }
 
-    plotSeries(rawSeries, '#00e5ff', true);
+    // AVG10（黄色）を先に描画し、RANGE NOW（水色）を後から手前に描画
     plotSeries(avgSeries, '#ffd43b', true);
+    plotSeries(rawSeries, '#00e5ff', true);
   }
 
   function handleLine(line) {
@@ -1063,7 +1063,6 @@
     }
   });
 
-  // 入力中（IME未確定中を除く）に半角文字・最大長をフィルタリング
   inpNickname.addEventListener('input', (e) => {
     if (e.isComposing) return;
     const maxNickLen = getMaxNicknameLength();
@@ -1073,7 +1072,6 @@
     }
   });
 
-  // 日本語IME変換確定時に全角文字を自動除外
   inpNickname.addEventListener('compositionend', () => {
     const maxNickLen = getMaxNicknameLength();
     inpNickname.value = sanitizeHalfWidth(inpNickname.value).slice(0, maxNickLen);
