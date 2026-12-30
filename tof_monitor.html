@@ -676,7 +676,7 @@
     const padL = 52;
     const padR = 14;
     const padT = 12;
-    const padB = 25;
+    const padB = 26;
     const plotW = W - padL - padR;
     const plotH = H - padT - padB;
 
@@ -695,7 +695,8 @@
     ctx.lineWidth = 1;
     ctx.strokeRect(padL + 0.5, padT + 0.5, plotW, plotH);
 
-    // Y軸目盛り数値（14px）＋上端数値の下に[mm]（12px）
+    // Y軸目盛り数値＋上端数値の下に[mm]（いずれもbold 14px）
+    ctx.font = 'bold 14px sans-serif';
     ctx.textAlign = 'right';
     ctx.textBaseline = 'middle';
     const yTicks = [yMax, Math.round(yMax / 2), 0];
@@ -710,17 +711,15 @@
         ctx.stroke();
         ctx.restore();
       }
-      ctx.font = 'bold 14px sans-serif';
       ctx.fillStyle = '#88a0b8';
       ctx.fillText(String(val), padL - 6, y);
       if (idx === 0) {
-        ctx.font = '12px sans-serif';
         ctx.fillStyle = '#a5d8ff';
-        ctx.fillText('[mm]', padL - 6, y + 16);
+        ctx.fillText('[mm]', padL - 6, y + 18);
       }
     });
 
-    // X軸目盛り数値（14px）
+    // X軸目盛り数値＋右端に[sec]（いずれもbold 14px）
     ctx.font = 'bold 14px sans-serif';
     ctx.textAlign = 'center';
     ctx.textBaseline = 'top';
@@ -743,10 +742,9 @@
       }
     }
 
-    ctx.font = '12px sans-serif';
     ctx.fillStyle = '#a5d8ff';
     ctx.textAlign = 'right';
-    ctx.fillText('[sec]', W - 2, padT + plotH + 5);
+    ctx.fillText('[sec]', W - 2, padT + plotH + 4);
 
     function plotSeries(arr, color, drawLatestDot) {
       ctx.save();
